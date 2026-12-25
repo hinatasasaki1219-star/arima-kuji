@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>有馬記念くじ 結果発表</title>
+<meta name="claude:search" content="退職記念の有馬記念くじの結果確認ページ。くじのQRコードから開くと、その人の買い目が当たりかハズレか、自分の馬が何着だったかを表示する。馬券風のくじと連動した、スマホ向けの結果発表画面。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F4F6EE,#151814);--card:light-dark(#fff,#20241f);--ink:light-dark(#1c1c1a,#ECEFE6);--sub:light-dark(#55594f,#A9AEA2);--line:light-dark(#D5DACB,#343a32);--win:#1F5C3F;--lose:#5E625A;--gold:#E8C25A;--mine:light-dark(#FFF6D9,#3a321a);--mineb:#D9A92E;--red:light-dark(#B3261E,#F08A82)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Noto Sans JP',sans-serif;overflow-x:clip}
+.wrap{max-width:440px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+.mono{font-family:'Roboto Mono',monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hero{color:#F4F6EE;padding:24px 24px 32px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.top{align-self:stretch;display:flex;justify-content:space-between;font-size:13px;opacity:.9}
+.top b{letter-spacing:.04em}
+.hero svg{margin-top:16px}
+.hero h1{margin:0;font-size:46px;font-weight:900;line-height:1.1;letter-spacing:.04em}
+.hero p{margin:0;font-size:16px;font-weight:500}
+main{flex:1;padding:24px 20px 28px;display:flex;flex-direction:column;gap:20px}
+.card{background:var(--card);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.meta{font-size:13px;color:var(--sub)}
+.bet{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tag{font-size:14px;font-weight:900;color:var(--red);border:1.5px solid var(--red);border-radius:3px;padding:0 8px}
+.num{font-size:32px;font-weight:700;line-height:1}
+.name{font-size:18px;font-weight:700}
+.card p{margin:0;font-size:16px}
+h2{margin:0;font-size:14px;padding:0 4px}
+.rows{display:flex;flex-direction:column;gap:4px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;border:1.5px solid transparent}
+.row.me{background:var(--mine);border-color:var(--mineb)}
+.rk{width:40px;font-size:15px;font-weight:700}
+.bx{width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:1.5px solid currentColor;border-radius:4px;font-size:15px;font-weight:700;flex:none}
+.hn{flex:1;font-size:16px}
+.you{font-size:12px;font-weight:700;color:#5c4300;background:#F2D27A;border-radius:3px;padding:1px 7px}
+.dots{text-align:center;color:var(--sub);line-height:1}
+.note{margin:0;font-size:13px;color:var(--sub);padding:0 4px}
+.msg{margin-top:auto;padding:16px 4px 0;border-top:1px solid var(--line);font-size:16px;line-height:1.8;display:flex;flex-direction:column}
+.from{align-self:flex-end;font-size:14px;color:var(--sub);margin-top:6px}
+.hl{display:flex;flex-direction:column;font-size:17px;font-weight:700;gap:2px}
+</style>
+<div class="wrap" id="app"></div>
+<script>
+{
+// ---- 設定 ----
+const HORSES = {1:'クロワデュノール', 2:'ダノンデサイル', 3:'エコロディノス', 4:'アドマイヤテラ', 5:'ファミリータイム', 6:'ヴェルテンベルク', 7:'コスモキュランダ', 8:'メイショウタバル', 9:'スティンガーグラス', 10:'マスカレードボール', 11:'レガレイラ', 12:'ヘデントール', 13:'ロブチェン', 14:'ジュウリョクピエロ', 15:'バステール', 16:'ゴリアット'};
+// msg: いつも出るお礼メッセージ / win: 当たったときだけ足す一言 / lose: ハズレたときだけ足す一言（改行は \n）
+const TICKETS = {
+  '6ju7q5':{no:'0001', name:'相澤', kind:'馬連', horses:[11,13], msg:'相澤さん、本当にお世話になりました。', win:'', lose:''},
+  'ueh8mm':{no:'0002', name:'内田', kind:'馬連', horses:[2,13], msg:'内田さん、本当にお世話になりました。', win:'', lose:''},
+  'g3ztws':{no:'0003', name:'森山', kind:'単勝', horses:[2], msg:'森山さん、本当にお世話になりました。', win:'', lose:''},
+  'm8tctg':{no:'0004', name:'森', kind:'馬連', horses:[1,13], msg:'森さん、本当にお世話になりました。', win:'', lose:''},
+  'bswfb8':{no:'0005', name:'林', kind:'単勝', horses:[11], msg:'林さん、本当にお世話になりました。', win:'', lose:''},
+  'j44jpp':{no:'0006', name:'三浦', kind:'馬連', horses:[2,10], msg:'三浦さん、本当にお世話になりました。', win:'', lose:''},
+  '9enr4j':{no:'0007', name:'山浦', kind:'単勝', horses:[15], msg:'山浦さん、本当にお世話になりました。', win:'', lose:''},
+  'x9sfkp':{no:'0008', name:'岩崎', kind:'馬連', horses:[2,11], msg:'岩崎さん、本当にお世話になりました。', win:'', lose:''},
+  'berg5d':{no:'0009', name:'福岡', kind:'馬連', horses:[1,2], msg:'福岡さん、本当にお世話になりました。', win:'', lose:''},
+  'vb4r3d':{no:'0010', name:'塚本', kind:'単勝', horses:[16], msg:'塚本さん、本当にお世話になりました。', win:'', lose:''},
+  '4ey4hp':{no:'0011', name:'花田', kind:'単勝', horses:[10], msg:'花田さん、本当にお世話になりました。', win:'', lose:''},
+  '3jepxk':{no:'0012', name:'渡辺', kind:'単勝', horses:[1], msg:'渡辺さん、本当にお世話になりました。', win:'', lose:''},
+  'kmep6m':{no:'0013', name:'飯田', kind:'単勝', horses:[13], msg:'飯田さん、本当にお世話になりました。', win:'', lose:''},
+  'es3zdk':{no:'0014', name:'風見', kind:'馬連', horses:[10,13], msg:'風見さん、本当にお世話になりました。', win:'', lose:''}
+};
+// レース前は null。レース後に1着からの馬番を入れる 例: [2,11,13]
+const RESULT = null;
+const FROM = '佐々木';
+// --------------
+
+const app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icons = {
+  win:'<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="none" stroke="#E8C25A" stroke-width="3"/><path d="M19 33l9 9 17-19" fill="none" stroke="#E8C25A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  lose:'<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="none" stroke="#D3D6CE" stroke-width="3"/><path d="M22 32h20" fill="none" stroke="#D3D6CE" stroke-width="5" stroke-linecap="round"/></svg>',
+  wait:'<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="none" stroke="#E8C25A" stroke-width="3"/><path d="M32 16v17l11 7" fill="none" stroke="#E8C25A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+const rule = t => t.kind === '単勝' ? 'この馬が1着になれば当たりです。' : 'この2頭が1着と2着に入れば当たりです（順番はどちらでも）。';
+const row = (rank, n, me) => `<div class="row${me ? ' me' : ''}"><span class="rk">${rank}着</span><span class="bx mono">${n}</span><span class="hn">${esc(HORSES[n] || '')}</span>${me ? '<span class="you">あなた</span>' : ''}</div>`;
+const hero = (bg, icon, h, p) => `<section class="hero" style="background:${bg}"><div class="top"><b>有馬記念 結果発表</b><span>12/27 中山 11R</span></div>${icon}<h1>${h}</h1><p>${p}</p></section>`;
+const card = (t, line) => `<div class="card"><span class="meta">${esc(t.name)}さんのくじ　No. ${esc(t.no)}</span>
+  <div class="bet"><span class="tag">${esc(t.kind)}</span><span class="num mono">${t.horses.join('-')}</span></div>
+  <div class="hl">${t.horses.map(n => `<span>${n}　${esc(HORSES[n])}</span>`).join('')}</div>${line ? `<p>${line}</p>` : ''}</div>`;
+const msg = (t, r) => { const extra = r === 'win' ? t.win : r === 'lose' ? t.lose : ''; const body = [extra, t.msg].filter(Boolean).map(x => esc(x).replace(/\n/g,'<br>')).join('<br><br>'); return `<div class="msg">${body}<span class="from">${esc(FROM)}</span></div>`; };
+
+function render(){
+  const t = TICKETS[location.hash.slice(1).toLowerCase()];
+  if (!t) {
+    app.innerHTML = hero('var(--win)', icons.wait, 'くじの結果', 'お手元のくじのQRコードから開いてください') +
+      '<main><div class="card"><p>第71回 有馬記念<br>12/27（日）中山 11R　15:40発走</p></div></main>';
+    return;
+  }
+  if (!RESULT) {
+    app.innerHTML = hero('var(--win)', icons.wait, 'まだレース前です', '12/27（日）15:40発走') +
+      `<main>${card(t, rule(t))}<p class="note">レースが終わった16時ごろに、もう一度このQRを読み込んでください。ここに結果が出ます。</p>${msg(t)}</main>`;
+    return;
+  }
+  const pos = t.horses.map(n => RESULT.indexOf(n) + 1);
+  const win = t.kind === '単勝' ? pos[0] === 1 : pos.every(p => p >= 1 && p <= 2);
+  const mine = new Set(t.horses);
+  let rows = [1,2,3].filter(r => RESULT[r-1]).map(r => row(r, RESULT[r-1], mine.has(RESULT[r-1]))).join('');
+  const extra = t.horses.map((n,i) => [pos[i], n]).filter(([p]) => p > 3).sort((a,b) => a[0]-b[0]);
+  if (extra.length) rows += '<div class="dots">⋮</div>' + extra.map(([p,n]) => row(p, n, true)).join('');
+  const out = t.horses.filter((n,i) => pos[i] === 0);
+  let line;
+  if (t.kind === '単勝') line = win ? 'あなたの馬が<strong>1着</strong>でした。' : pos[0] ? `あなたの馬は<strong>${pos[0]}着</strong>でした。` : 'あなたの馬は完走できませんでした。';
+  else line = win ? '2頭が<strong>1着と2着</strong>に入りました。' : `あなたの馬は${t.horses.map((n,i) => pos[i] ? `<strong>${pos[i]}着</strong>` : '着外').join('と')}でした。`;
+  app.innerHTML = (win ? hero('var(--win)', icons.win, '当たり！', 'おめでとうございます')
+                       : hero('var(--lose)', icons.lose, 'ハズレ', '惜しかったです')) +
+    `<main>${card(t, line)}<div class="rows"><h2>レースの結果</h2>${rows}</div><p class="note">${rule(t)}</p>${msg(t, win ? 'win' : 'lose')}</main>`;
+}
+addEventListener('hashchange', render);
+render();
+}
+</script>
+</body>
+</html>
