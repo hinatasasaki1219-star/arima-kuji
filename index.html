@@ -98,7 +98,7 @@ function render(){
   }
   if (!RESULT) {
     app.innerHTML = hero('var(--win)', icons.wait, 'まだレース前です', '12/27（日）15:40発走') +
-      `<main>${card(t, rule(t))}<p class="note">レースが終わった16時ごろに、もう一度このQRを読み込んでください。ここに結果が出ます。</p>${msg(t)}</main>`;
+      `<main>${card(t, rule(t))}<p class="note">レースが終わった16時ごろに、もう一度このQRを読み込んでください。ここに結果が出ます。</p></main>`;
     return;
   }
   const pos = t.horses.map(n => RESULT.indexOf(n) + 1);
