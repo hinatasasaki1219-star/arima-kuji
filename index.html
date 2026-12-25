@@ -1250,60 +1250,22 @@ function note(f, t0, d, type, v){
   lp.connect(g); g.connect(OUT);
   (type === 'sawtooth' ? [-5, 5] : [0]).forEach(dt => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = dt; o.connect(lp); o.start(t0); o.stop(t0 + d + .05); });
 }
-function noise(t0, d, v, f, q, trem){
-  const c = AC, len = Math.ceil(c.sampleRate * d), b = c.createBuffer(1, len, c.sampleRate), ch = b.getChannelData(0);
-  for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
-  const s = c.createBufferSource(); s.buffer = b;
-  const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
-  const g = c.createGain();
-  if (trem) { g.gain.setValueAtTime(v * .2, t0); g.gain.linearRampToValueAtTime(v, t0 + d * .95); g.gain.linearRampToValueAtTime(0, t0 + d); }
-  else { g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(.0008, t0 + d); }
-  s.connect(bp); bp.connect(g); g.connect(OUT); s.start(t0); s.stop(t0 + d);
-}
 const SFX = {
-  stop(){ if (!soundOn || !audio()) return; const t = AC.currentTime; note(196, t, .12, 'square', .12); noise(t, .08, .3, 2500, 1); },
-  siren(d, k){ if (!soundOn || !audio()) return; const t = AC.currentTime, o = AC.createOscillator(), gg = AC.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(330 * k, t); o.frequency.exponentialRampToValueAtTime(990 * k, t + d); gg.gain.setValueAtTime(.08, t); gg.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(gg); gg.connect(OUT); o.start(t); o.stop(t + d); },
-  reach(){ if (!soundOn || !audio()) return; const t = AC.currentTime; [0,.12,.24,.36].forEach((s,i) => note([659,784,988,1319][i], t + s, .14, 'square', .07)); },
-  whoosh(){ if (!soundOn || !audio()) return; const t = AC.currentTime; noise(t, .3, .35, 1800, .6); },
+  stop(){ if (!soundOn || !audio()) return; const t = AC.currentTime; note(196, t, .12, 'square', .12); },
+  siren(d, k){ if (!soundOn || !audio()) return; const t = AC.currentTime; [523.3, 659.3, 784].forEach((f, i) => note(f * k, t + i * .08, .28, 'triangle', .09)); },
+  reach(){ if (!soundOn || !audio()) return; const t = AC.currentTime; [0,.12,.24,.36].forEach((s,i) => note([659,784,988,1319][i], t + s, .16, 'triangle', .1)); },
+  whoosh(){ if (!soundOn || !audio()) return; const t = AC.currentTime; note(98, t, .3, 'triangle', .22); note(196, t, .18, 'triangle', .1); },
   warm(){ if (!soundOn || !audio()) return; const t = AC.currentTime; [523.3, 659.3, 784, 1046.5].forEach((f, i) => note(f, t + i * .12, 1.6, 'triangle', .07)); },
   spin(on){ clearInterval(SFX._sp); if (on) SFX._sp = setInterval(() => { if (!soundOn || !AC) return; note(1400 + Math.random() * 300, AC.currentTime, .03, 'square', .03); }, 70); },
   tick(){ if (!soundOn || !audio()) return; const t = AC.currentTime; note(1760, t, .06, 'square', .05); },
   mine(){ if (!soundOn || !audio()) return; const t = AC.currentTime; note(1318.5, t, .5, 'triangle', .16); note(1975.5, t + .08, .6, 'triangle', .12); },
-  roll(d){ if (!soundOn || !audio()) return; const t = AC.currentTime; for (let i = 0; i < d / .045; i++) noise(t + i * .045, .04, .05 + .2 * i * .045 / d, 900, .8); },
   win(){
     if (!soundOn || !audio()) return; const t = AC.currentTime + .02;
-    noise(t, 1.4, .35, 6000, .5);
     [[392,0,.13],[523.3,.15,.13],[659.3,.3,.13],[784,.45,.4],[659.3,.9,.13],[784,1.05,1.3]].forEach(([f,s,d]) => note(f, t + s, d, 'sawtooth', .12));
     [[523.3],[659.3],[1046.5]].forEach(([f]) => note(f, t + 1.05, 1.3, 'sawtooth', .07));
     [0,.45,1.05].forEach(s => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(110, t + s); o.frequency.exponentialRampToValueAtTime(55, t + s + .35); g.gain.setValueAtTime(.5, t + s); g.gain.exponentialRampToValueAtTime(.001, t + s + .4); o.connect(g); g.connect(OUT); o.start(t + s); o.stop(t + s + .45); });
   },
   lose(){ if (!soundOn || !audio()) return; const t = AC.currentTime + .02; note(587.3, t, .35, 'triangle', .14); note(440, t + .32, .9, 'triangle', .12); }
-};
-
-// ---- 競馬場の歓声（その場で合成する音。録音は使わない） ----
-const CROWD = {
-  g: null, srcs: [], mod: 0,
-  start(){
-    if (!soundOn || !audio() || CROWD.g) return;
-    try {
-      const c = AC, len = c.sampleRate * 2, buf = c.createBuffer(2, len, c.sampleRate);
-      for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); let b0 = 0, b1 = 0, b2 = 0;
-        for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; b0 = .99765 * b0 + w * .099; b1 = .963 * b1 + w * .2965; b2 = .57 * b2 + w * 1.0527; d[i] = (b0 + b1 + b2 + w * .1848) * .18; } }
-      CROWD.g = c.createGain(); CROWD.g.gain.value = 0; CROWD.g.connect(OUT);
-      // 声の帯域を3つ重ねて、ざわめきに聞こえるようにする
-      [[420, .8, .9], [1050, 1.1, .7], [2300, 1.4, .35]].forEach(([f, q, v], k) => {
-        const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.loopStart = k * .37;
-        const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
-        const lv = c.createGain(); lv.gain.value = v;
-        s.connect(bp); bp.connect(lv); lv.connect(CROWD.g); s.start(0, k * .37); CROWD.srcs.push({s, lv, v});
-      });
-      CROWD.mod = setInterval(() => { if (!AC) return; const t = AC.currentTime; CROWD.srcs.forEach(o => o.lv.gain.linearRampToValueAtTime(o.v * (.75 + Math.random() * .5), t + .25)); }, 260);
-    } catch (e) { CROWD.g = null; }
-  },
-  to(level, sec = .6){ if (!CROWD.g) return; const t = AC.currentTime; CROWD.g.gain.cancelScheduledValues(t); CROWD.g.gain.setValueAtTime(CROWD.g.gain.value, t); CROWD.g.gain.linearRampToValueAtTime(level, t + sec); },
-  claps(sec, density){ if (!soundOn || !AC) return; const t0 = AC.currentTime; for (let i = 0; i < sec * density; i++) { const at = t0 + Math.random() * sec; noise(at, .035, .18 * (1 - (at - t0) / sec * .6), 1800 + Math.random() * 1400, 1.4); } },
-  stop(sec = .8){ if (!CROWD.g) return; const g = CROWD.g, srcs = CROWD.srcs; CROWD.to(0, sec); clearInterval(CROWD.mod); CROWD.g = null; CROWD.srcs = [];
-    setTimeout(() => { srcs.forEach(o => { try { o.s.stop(); } catch (e) {} }); try { g.disconnect(); } catch (e) {} }, sec * 1000 + 100); }
 };
 
 // ---- 紙吹雪 ----
@@ -1336,7 +1298,7 @@ function stopFx(){ parts = []; rainUntil = 0; if (raf) cancelAnimationFrame(raf)
 // ---- 画面 ----
 let timers = [], cdTimer = 0;
 const later = (ms, f) => timers.push(setTimeout(f, ms));
-function clearTimers(){ timers.forEach(clearTimeout); timers = []; SFX.spin(false); CROWD.stop(.2); document.querySelectorAll('.skip').forEach(b => b.remove()); document.querySelectorAll('.stage').forEach(s => s.remove()); if (window.gsap) gsap.globalTimeline.clear(); clearInterval(cdTimer); stopFx(); const s = document.querySelector('.skip'); if (s) s.remove(); }
+function clearTimers(){ timers.forEach(clearTimeout); timers = []; SFX.spin(false); document.querySelectorAll('.skip').forEach(b => b.remove()); document.querySelectorAll('.stage').forEach(s => s.remove()); if (window.gsap) gsap.globalTimeline.clear(); clearInterval(cdTimer); stopFx(); const s = document.querySelector('.skip'); if (s) s.remove(); }
 
 function countdown(){
   const el = document.getElementById('cd'); if (!el) return;
@@ -1461,8 +1423,7 @@ function render(){
     tl = g.timeline({paused: true, onComplete: () => finish(false)});
     const STEP = 1.35;
     // 1) 発走 → ゲートが開いた → 4コーナー
-    tl.call(() => { setLC(LC.blue); SFX.siren(.7, 1); CROWD.start(); CROWD.to(.25, 1); }, null, 0).to($('.speed'), {opacity: 1, duration: .3}, 0)
-      .call(() => CROWD.to(.55, .4), null, 1.3).call(() => CROWD.to(.4, 1), null, 3.0);
+    tl.call(() => { setLC(LC.blue); SFX.siren(.7, 1); }, null, 0).to($('.speed'), {opacity: 1, duration: .3}, 0);
     pop(b1, '発走', 'gold', .2, 150); shake(.25, 8, 12);
     tl.to(b1, {opacity: 0, scale: 1.6, duration: .25}, 1.2);
     scene($('#cA'), 1.3, 1.7);
@@ -1472,7 +1433,7 @@ function render(){
     // 2) リーチ → あなたの馬のアップ → 予告
     const reachAt = 5.35, closeAt = reachAt + 1.25, stepsAt = closeAt + 1.75;
     const steps = [['チャンス', 'green', LC.green], ['激アツ', 'red', LC.red], ['超激アツ', 'rainbowt', LC.gold]].slice(0, level);
-    tl.call(() => { setLC(LC.blue); SFX.reach(); CROWD.to(.55, .5); }, null, reachAt);
+    tl.call(() => { setLC(LC.blue); SFX.reach(); }, null, reachAt);
     cutin(reachAt, '#0a3cff'); pop(b2, 'リーチ', 'blue', reachAt + .05, 140); shake(reachAt + .1, 8, 8);
     tl.to(b2, {opacity: 0, duration: .15}, closeAt - .1);
     scene($('#cB'), closeAt, 1.2);
@@ -1481,7 +1442,7 @@ function render(){
     shake(closeAt + .3, 6, 6);
     steps.forEach(([w, cls, c], k) => {
       const at = stepsAt + k * STEP;
-      tl.call(() => { setLC(c); SFX.siren(.9, 1 + k * .3); CROWD.to(.6 + k * .1, .5); if (k === 2) stage.classList.add('rainbow'); }, null, at);
+      tl.call(() => { setLC(c); SFX.siren(.9, 1 + k * .3); if (k === 2) stage.classList.add('rainbow'); }, null, at);
       cutin(at, c); pop(b2, w, cls, at + .05, 140); shake(at + .1, 10 + k * 4, 10 + k * 4);
       tl.to(b2, {opacity: 0, duration: .15}, at + STEP - .2);
     });
@@ -1489,12 +1450,11 @@ function render(){
     const finAt = stepsAt + steps.length * STEP;
     scene($('#cC'), finAt, 1.5);
     tl.fromTo($('#cC .mv'), {x: -10}, {x: 10, duration: .42, ease: 'sine.inOut', yoyo: true, repeat: 3, immediateRender: false}, finAt)
-      .fromTo($('#cC .rv'), {x: 10}, {x: -10, duration: .38, ease: 'sine.inOut', yoyo: true, repeat: 3, immediateRender: false}, finAt)
-      .call(() => { SFX.roll(1.7); CROWD.to(1.0, 1.2); }, null, finAt + .2);
+      .fromTo($('#cC .rv'), {x: 10}, {x: -10, duration: .38, ease: 'sine.inOut', yoyo: true, repeat: 3, immediateRender: false}, finAt);
     shake(finAt + .3, 12, 6);
     const P = finAt + 2.05;
     scene($('#cP'), P, 0, false);
-    tl.call(() => { $('#cP').classList.add('frozen'); setLC('#ffffff'); CROWD.to(.18, .5); }, null, P + .3)
+    tl.call(() => { $('#cP').classList.add('frozen'); setLC('#ffffff'); }, null, P + .3)
       .fromTo($('#cP .tag3'), {opacity: .3}, {opacity: 1, duration: .2, repeat: 4, yoyo: true, immediateRender: false}, P + .3)
       .fromTo(white, {opacity: .9}, {opacity: 0, duration: .4, immediateRender: false}, P + 1.2)
       .call(() => { SFX.stop(); SFX.mine(); }, null, P + 1.2)
@@ -1513,8 +1473,7 @@ function render(){
     const V = BD + 1.7;
     // 5) 判定
     if (win) {
-      tl.call(() => { setLC(LC.gold); stage.classList.add('rainbow'); SFX.win(); CROWD.to(1.15, .25); CROWD.claps(4, 45); }, null, V)
-        .call(() => CROWD.to(.6, 3), null, V + 2)
+      tl.call(() => { setLC(LC.gold); stage.classList.add('rainbow'); SFX.win(); }, null, V)
         .fromTo(white, {opacity: 1}, {opacity: 0, duration: 1.0, ease: 'power2.out', immediateRender: false}, V)
         .to($('.rays2'), {opacity: 1, duration: .3}, V)
         .to($('.speed'), {opacity: 0, duration: .3}, V)
@@ -1548,8 +1507,7 @@ function render(){
       }
       tl.to({}, {duration: .1}, V + (okPay(myPay) ? 7.2 : 6.2));
     } else {
-      tl.call(() => { setLC(LC.gray); SFX.lose(); CROWD.to(.12, .8); }, null, V + .1)
-        .call(() => { CROWD.to(.3, 1); CROWD.claps(3, 25); }, null, V + 2.4)
+      tl.call(() => { setLC(LC.gray); SFX.lose(); }, null, V + .1)
         .to($('.gray'), {opacity: 1, duration: .4}, V + .1)
         .to($('.speed'), {opacity: 0, duration: .3}, V);
       pop(b1, 'ハズレ', 'silver', V + .3, 130);
@@ -1575,7 +1533,7 @@ function render(){
     if (done) return; done = true;
     timers.forEach(clearTimeout); timers = [];
     if (tl) tl.kill();
-    SFX.spin(false); CROWD.stop(skipped ? .4 : 2.5);
+    SFX.spin(false);
     document.querySelectorAll('.skip').forEach(b => b.remove());
     if (stage) { const st = stage; st.style.transition = 'opacity .5s'; st.style.opacity = 0; setTimeout(() => st.remove(), 520); }
     bd.querySelectorAll('.row, .dots').forEach(el => el.classList.add('in'));
